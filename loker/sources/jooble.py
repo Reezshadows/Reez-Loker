@@ -73,4 +73,19 @@ def fetch(api_key: str, searches: list[dict], session=None, timeout: int = 30,
         log.info("Jooble[%s] '%s' @ '%s': %d lowongan (%s)",
                  active, body["keywords"], body["location"], len(found), note)
         out.extend(found)
+    if searches and not out:
+        _diagnose(session, active, api_key, timeout)
     return out
+
+
+PROBES = [("quality assurance", ""), ("quality assurance", "Indonesia"),
+          ("quality assurance", "Jakarta, Indonesia"), ("engineer", ""), ("lowongan", "")]
+
+
+def _diagnose(session, host: str, api_key: str, timeout: int) -> None:
+    """Semua pencarian kosong: coba beberapa kueri umum dan catat hasilnya di log,
+    supaya ketahuan apakah masalahnya di lokasi, kata kunci, atau negara key."""
+    for kw, loc in PROBES:
+        found, note = _search(session, host, api_key, {"keywords": kw, "location": loc, "page": 1}, timeout)
+        sample = f" contoh: {found[0].title!r} @ {found[0].location!r}" if found else ""
+        log.info("Jooble diagnosa '%s' @ '%s': %d (%s)%s", kw, loc, len(found), note, sample)
