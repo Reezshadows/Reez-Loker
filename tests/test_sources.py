@@ -66,3 +66,36 @@ def test_telegram_preview_parse():
     assert j.location == "Jakarta Selatan"
     assert j.url == "https://t.me/lokerjkt/101"
     assert j.posted == "2026-12-17"
+
+
+class _Resp:
+    def __init__(self, data, status=200):
+        self.status_code, self._data, self.text = status, data, str(data)
+
+    def json(self):
+        return self._data
+
+
+def test_jooble_falls_back_to_indonesian_host():
+    calls = []
+    job = {"title": "QA Officer", "company": "PT A", "link": "https://id.jooble.org/desc/1"}
+
+    class S:
+        def post(self, url, json, timeout):
+            calls.append(url)
+            if "id.jooble.org" in url:
+                return _Resp({"totalCount": 1, "jobs": [job]})
+            return _Resp({"totalCount": 0, "jobs": []})
+
+    jobs = jooble.fetch("KEY", [{"keywords": "qa"}, {"keywords": "ppic"}], session=S())
+    assert len(jobs) == 2
+    assert calls[0].startswith("https://jooble.org/") and calls[1].startswith("https://id.jooble.org/")
+    assert calls[2].startswith("https://id.jooble.org/")  # pencarian berikutnya langsung di host yang berhasil
+
+
+def test_jooble_http_error_is_logged_not_raised():
+    class S:
+        def post(self, url, json, timeout):
+            return _Resp("Forbidden", status=403)
+
+    assert jooble.fetch("KEY", [{"keywords": "qa"}], session=S()) == []
