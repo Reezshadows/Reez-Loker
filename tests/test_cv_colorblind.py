@@ -90,3 +90,22 @@ def test_cv_sent_to_claude_in_cached_system(monkeypatch):
     assert "CV KANDIDAT" in sys_text and "Selenium 3 tahun" in sys_text
     assert seen["system"][1]["cache_control"] == {"type": "ephemeral"}
     assert "buta warna" in seen["system"][0]["text"]
+
+
+def test_cv_base64_txt_and_docx(tmp_path):
+    import base64, io
+    assert "Selenium" in cv.load_cv_base64(base64.b64encode(b"QA, Selenium, 0812 3456 7890").decode())
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", "<w:p><w:t>Postman</w:t></w:p>")
+    assert cv.load_cv_base64(base64.b64encode(buf.getvalue()).decode()) == "Postman"
+    assert cv.load_cv_base64("bukan base64!!") == ""
+
+
+def test_dashboard_writes_pwa_assets(tmp_path):
+    from loker import dashboard
+    import json
+    dashboard.build([], tmp_path / "index.html")
+    for f in ["manifest.webmanifest", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "robots.txt"]:
+        assert (tmp_path / f).exists(), f
+    assert json.loads((tmp_path / "manifest.webmanifest").read_text())["display"] == "standalone"

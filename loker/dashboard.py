@@ -17,7 +17,14 @@ TEMPLATE = """<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2f5bea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Loker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Lowongan untuk __NAME__</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#667085; --line:#e4e7ec;
@@ -55,6 +62,16 @@ TEMPLATE = """<!DOCTYPE html>
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
   .tag { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--bg);
          border:1px solid var(--line); color:var(--muted); }
+  @media (max-width: 600px) {
+    header { padding:14px 12px 4px; } h1 { font-size:19px; }
+    .controls { position:static; padding:8px 12px; }
+    .controls select { flex:1 1 40%; }
+    .tabs { flex-wrap:nowrap; overflow-x:auto; width:100%; scrollbar-width:none; }
+    .tabs button { white-space:nowrap; flex:0 0 auto; }
+    main { padding:10px 12px 40px; }
+    .job { grid-template-columns:44px 1fr; gap:10px; padding:12px; }
+    .score { font-size:17px; padding:6px 0; }
+  }
   .tag.warn { color:var(--mid); border-color:var(--mid); }
   .empty { color:var(--muted); text-align:center; padding:40px 0; }
   .stats { color:var(--muted); font-size:13px; margin-bottom:8px; }
@@ -150,10 +167,67 @@ function render() {
 }
 ["q", "min", "src"].forEach(id => $(id).addEventListener("input", render));
 render();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js");
+}
 </script>
 </body>
 </html>
 """
+
+
+MANIFEST = {
+    "name": "Loker Finder",
+    "short_name": "Loker",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#f6f7f9",
+    "theme_color": "#2f5bea",
+    "icons": [
+        {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+        {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"},
+    ],
+}
+
+ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#2f5bea"/>
+<rect x="136" y="196" width="240" height="168" rx="28" fill="none" stroke="#fff" stroke-width="30"/>
+<path d="M206 196v-28a26 26 0 0 1 26-26h48a26 26 0 0 1 26 26v28" fill="none" stroke="#fff" stroke-width="30"/>
+<circle cx="372" cy="364" r="62" fill="#2f5bea" stroke="#fff" stroke-width="26"/>
+<path d="M416 408l44 44" stroke="#fff" stroke-width="30" stroke-linecap="round"/>
+</svg>
+"""
+
+# Network-first: selalu ambil data terbaru jika online, pakai salinan terakhir jika offline.
+SERVICE_WORKER = """const CACHE = "loker-v1";
+self.addEventListener("install", (e) => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      return res;
+    }).catch(() => caches.match(e.request))
+  );
+});
+"""
+
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+
+
+def write_assets(out_dir: Path) -> None:
+    (out_dir / "manifest.webmanifest").write_text(json.dumps(MANIFEST, indent=1), encoding="utf-8")
+    (out_dir / "icon.svg").write_text(ICON_SVG, encoding="utf-8")
+    (out_dir / "sw.js").write_text(SERVICE_WORKER, encoding="utf-8")
+    (out_dir / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+    for png in ("icon-192.png", "icon-512.png"):
+        src = ASSETS_DIR / png
+        if src.exists():
+            (out_dir / png).write_bytes(src.read_bytes())
 
 
 def build(jobs: list[dict], out_path: str | Path, name: str = "", keep_days: int = 45,
@@ -170,4 +244,5 @@ def build(jobs: list[dict], out_path: str | Path, name: str = "", keep_days: int
             .replace("__DAYS__", str(keep_days))
             .replace("__DATA__", data))
     out.write_text(page, encoding="utf-8")
+    write_assets(out.parent)
     return out

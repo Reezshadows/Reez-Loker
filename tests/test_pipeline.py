@@ -112,3 +112,15 @@ def test_claude_score_parses_results_and_falls_back(monkeypatch):
     calls.clear()
     scoring.claude_score(jobs, PROFILE, "claude-haiku-5-5")
     assert "fallbacks" not in calls[0]  # Haiku tidak mendukung server-side fallback
+
+
+def test_profile_from_env_secret(tmp_path, monkeypatch):
+    for k in ["GMAIL_ADDRESS", "JOOBLE_API_KEY", "ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN", "CV_BASE64"]:
+        monkeypatch.delenv(k, raising=False)
+    cfg = tmp_path / "config"; cfg.mkdir()
+    (cfg / "settings.yaml").write_text("telegram_channels: {enabled: true, channels: [x]}\n")
+    monkeypatch.setenv("PROFILE_YAML", "nama: Rahasia\ntarget_roles: [QA Engineer]\n")
+    monkeypatch.setattr(main.telegram_channels, "fetch", lambda ch: [Job("QA Engineer", "PT A")])
+    new = main.run(config_dir=cfg, data_dir=tmp_path / "d", docs_dir=tmp_path / "docs")
+    assert new[0].score >= 50
+    assert "Rahasia" in (tmp_path / "docs" / "index.html").read_text()

@@ -5,6 +5,9 @@ karena tidak dibutuhkan untuk menilai lowongan.
 """
 from __future__ import annotations
 
+import base64
+import binascii
+import io
 import logging
 import re
 import zipfile
@@ -18,13 +21,13 @@ EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 PHONE_RE = re.compile(r"(?:\+62|62|0)[\s\-.]?8[\d\s\-.]{7,14}\d")
 
 
-def _pdf_text(path: Path) -> str:
+def _pdf_text(path) -> str:
     from pypdf import PdfReader
 
     return "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
 
 
-def _docx_text(path: Path) -> str:
+def _docx_text(path) -> str:
     with zipfile.ZipFile(path) as z:
         xml = z.read("word/document.xml").decode("utf-8", errors="replace")
     xml = re.sub(r"</w:p>", "\n", xml)
@@ -61,3 +64,25 @@ def load_cv(config_dir: str | Path) -> str:
         log.info("CV dibaca dari %s (%d karakter)", name, len(text))
         return text
     return ""
+
+
+def load_cv_base64(data: str) -> str:
+    """CV dari GitHub Secret CV_BASE64 (isi file cv.pdf/docx/txt yang di-encode base64).
+    Dipakai jika repo public, supaya file CV tidak ikut terlihat di repo."""
+    try:
+        raw = base64.b64decode("".join(data.split()), validate=True)
+    except (binascii.Error, ValueError):
+        log.warning("CV_BASE64 bukan base64 yang valid")
+        return ""
+    try:
+        if raw.startswith(b"%PDF"):
+            text = _pdf_text(io.BytesIO(raw))
+        elif raw.startswith(b"PK"):
+            text = _docx_text(io.BytesIO(raw))
+        else:
+            text = raw.decode("utf-8", errors="replace")
+    except Exception as e:
+        log.warning("CV dari CV_BASE64 tidak bisa dibaca: %s", e)
+        return ""
+    log.info("CV dibaca dari secret CV_BASE64")
+    return clean(text)

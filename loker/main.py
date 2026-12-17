@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 from loker import dashboard
-from loker.cv import load_cv
+from loker.cv import load_cv, load_cv_base64
 from loker.models import Job
 from loker.notify import format_digest, send_telegram
 from loker.scoring import score_jobs
@@ -65,8 +65,13 @@ def collect(settings: dict, profile: dict) -> list[Job]:
 
 def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
         data_dir: Path = ROOT / "data", docs_dir: Path = ROOT / "docs") -> list[Job]:
-    profile = load_yaml(config_dir / "profile.yaml")
-    cv_text = load_cv(config_dir)
+    # Repo public? Simpan profil & CV di GitHub Secrets (PROFILE_YAML, CV_BASE64), bukan file.
+    if os.environ.get("PROFILE_YAML"):
+        profile = yaml.safe_load(os.environ["PROFILE_YAML"]) or {}
+    else:
+        profile = load_yaml(config_dir / "profile.yaml")
+    cv_text = (load_cv_base64(os.environ["CV_BASE64"]) if os.environ.get("CV_BASE64")
+               else load_cv(config_dir))
     if cv_text:
         profile["cv"] = cv_text
     settings = load_yaml(config_dir / "settings.yaml")

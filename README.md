@@ -49,17 +49,31 @@ Semuanya opsional: sumber yang rahasianya kosong akan dilewati.
 | `JOOBLE_API_KEY` | daftar gratis di https://jooble.org/api/about |
 | `TELEGRAM_BOT_TOKEN` | chat **@BotFather** di Telegram → `/newbot` → salin token |
 | `TELEGRAM_CHAT_ID` | kirim pesan apa saja ke bot kamu, lalu buka `https://api.telegram.org/bot<TOKEN>/getUpdates` dan salin angka `chat.id` |
+| `PROFILE_YAML`, `CV_BASE64` | *(khusus repo public)* lihat langkah 6 |
 | `ANTHROPIC_API_KEY` | *(opsional, berbayar)* dari https://platform.claude.com. Kosongkan untuk mode gratis. |
 
 ### 5. Jalankan
 Tab **Actions** → *Cari lowongan harian* → **Run workflow**. Setelah itu workflow berjalan sendiri setiap pagi.
 
-### 6. Buka dashboard
-- **Paling mudah:** buka file `docs/index.html` dari repo (Download) di browser.
-- **Sebagai situs:** Settings → Pages → Source: *Deploy from a branch* → folder `/docs`.
-  Catatan: GitHub Pages di repo *private* butuh GitHub Pro. Di repo *public*, dashboard dan profilmu bisa dilihat siapa saja yang tahu link-nya.
+### 6. Buka di HP (dan laptop)
+Dashboard dibuat sebagai **web app yang bisa dipasang di HP**: ada ikon di layar utama, terbuka layar penuh seperti aplikasi, dan tetap bisa dibuka saat offline (menampilkan data terakhir).
 
-Status lamaran (Disimpan/Dilamar/...) tersimpan di browser yang kamu pakai.
+1. Aktifkan GitHub Pages: repo → **Settings → Pages** → Source: *Deploy from a branch* → branch `main`, folder `/docs` → Save.
+2. Setelah 1–2 menit, buka alamatnya (`https://<username>.github.io/<nama-repo>/`) di HP.
+3. Pasang ke layar utama:
+   - **Android (Chrome):** menu ⋮ → *Tambahkan ke layar utama / Instal aplikasi*
+   - **iPhone (Safari):** tombol Bagikan → *Tambahkan ke Layar Utama*
+
+**Soal privasi.** GitHub Pages gratis hanya untuk repo **public**, dan isi repo public bisa dilihat orang lain. Jadi kalau repo-nya public:
+- **Jangan** taruh CV di folder `config/`. Simpan profil dan CV di GitHub Secrets:
+  - `PROFILE_YAML`: salin seluruh isi `config/profile.yaml` yang sudah kamu isi
+  - `CV_BASE64`: isi file CV dalam format base64. Buat dengan perintah `base64 -w0 cv.pdf` (Linux), `base64 -i cv.pdf` (Mac), atau situs "file to base64".
+- Kosongkan `nama` di profil kalau tidak ingin namamu tampil di dashboard.
+- Dashboard tidak akan muncul di Google (sudah diberi tanda *noindex*), tapi siapa pun yang tahu link-nya bisa membukanya.
+
+Kalau repo-nya private (dengan GitHub Pro), profil dan CV boleh disimpan sebagai file biasa.
+
+Status lamaran (Disimpan/Dilamar/...) tersimpan **per perangkat**: status yang ditandai di HP tidak otomatis muncul di laptop.
 
 ---
 
