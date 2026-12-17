@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -72,6 +74,29 @@ def collect(settings: dict, profile: dict) -> list[Job]:
     return jobs
 
 
+def profile_hash(profile: dict) -> str:
+    return hashlib.sha1(json.dumps(profile, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def rescore_if_profile_changed(store: Store, profile: dict, data_dir: Path, model: str) -> None:
+    """Profil/CV berubah → nilai ulang semua lowongan yang tersimpan, supaya skornya
+    selalu mengikuti profil terbaru."""
+    meta_path = Path(data_dir) / "meta.json"
+    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+    h = profile_hash(profile)
+    if meta.get("profile_hash") == h:
+        return
+    if store.jobs:
+        log.info("Profil berubah: menilai ulang %d lowongan tersimpan", len(store.jobs))
+        jobs = [Job.from_dict(d) for d in store.jobs]
+        score_jobs(jobs, profile, model)
+        found = {d["id"]: d.get("found") for d in store.jobs}
+        store.jobs = [dict(j.to_dict(), found=found.get(j.id)) for j in jobs]
+        store.jobs.sort(key=lambda j: (j.get("found") or "", j.get("score") or 0), reverse=True)
+    meta["profile_hash"] = h
+    meta_path.write_text(json.dumps(meta, indent=1))
+
+
 def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
         data_dir: Path = ROOT / "data", docs_dir: Path = ROOT / "docs") -> list[Job]:
     # Repo public? Simpan profil & CV di GitHub Secrets (PROFILE_YAML, CV_BASE64), bukan file.
@@ -86,9 +111,13 @@ def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
     settings = load_yaml(config_dir / "settings.yaml")
     store = Store(data_dir, keep_days=settings.get("keep_days", 45))
 
+    model = settings.get("claude_model", "claude-opus-5-5")
+    if not dry_run:
+        rescore_if_profile_changed(store, profile, data_dir, model)
+
     new = store.filter_new(collect(settings, profile))
     log.info("Lowongan baru (belum pernah dilihat): %d", len(new))
-    score_jobs(new, profile, settings.get("claude_model", "claude-opus-5-5"))
+    score_jobs(new, profile, model)
     new.sort(key=lambda j: j.score or 0, reverse=True)
 
     threshold = settings.get("min_score_notify", 70)

@@ -124,3 +124,15 @@ def test_profile_from_env_secret(tmp_path, monkeypatch):
     new = main.run(config_dir=cfg, data_dir=tmp_path / "d", docs_dir=tmp_path / "docs")
     assert new[0].score >= 50
     assert "Rahasia" in (tmp_path / "docs" / "index.html").read_text()
+
+
+def test_rescore_when_profile_changes(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    s = Store(tmp_path)
+    s.add([Job("Software QA Engineer", "PT T", "Jakarta", score=80, reason="lama")], today=date(2026, 12, 17))
+    p1 = {"target_roles": ["QA Officer"], "exclude_titles": ["software"]}
+    main.rescore_if_profile_changed(s, p1, tmp_path, "claude-haiku-5-5")
+    assert s.jobs[0]["score"] == 0 and s.jobs[0]["found"] == "2026-12-17"
+    s.jobs[0]["score"] = 99  # profil sama → tidak dinilai ulang
+    main.rescore_if_profile_changed(s, p1, tmp_path, "claude-haiku-5-5")
+    assert s.jobs[0]["score"] == 99
