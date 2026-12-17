@@ -24,6 +24,7 @@ def format_digest(jobs: list[Job], total_new: int) -> list[str]:
             f"<b>{j.score}</b> | <a href=\"{e(j.url, quote=True)}\">{e(j.title)}</a>\n"
             + (f"{meta}\n" if meta else "")
             + f"<i>{e(j.reason)}</i> — {e(j.source)}"
+            + ("\nℹ️ cek syarat buta warna di halaman lowongan" if j.colorblind == "belum_dicek" else "")
         )
     messages, cur = [], header
     for b in blocks:

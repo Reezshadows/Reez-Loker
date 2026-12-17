@@ -1,0 +1,92 @@
+import zipfile
+
+from loker import cv, scoring
+from loker.models import Job
+
+PROFILE = {"target_roles": ["QA Engineer"], "skills": ["selenium"], "locations": ["Jakarta"],
+           "buta_warna": {"hindari_lowongan_bersyarat": True}}
+LONG = " Kami mencari kandidat yang teliti dan mampu bekerja dalam tim." * 4
+
+
+def check(title, desc=LONG, profile=PROFILE):
+    return scoring.colorblind_check(Job(title, "PT A", "Jakarta", description=desc), profile)
+
+
+def test_detects_requirement_variants():
+    assert check("QA Engineer", "Syarat: S1, tidak buta warna, jujur." + LONG) == "syarat"
+    assert check("QA Engineer", "Requirements: not colour blind" + LONG) == "syarat"
+    assert check("QA Engineer", "Lulus tes Ishihara" + LONG) == "syarat"
+    assert check("QA Engineer", "Tidak Buta  Warna (parsial/total)" + LONG) == "syarat"
+
+
+def test_allows_when_explicitly_accepted():
+    assert check("QA Engineer", "Buta warna diperbolehkan." + LONG) == ""
+    assert check("QA Engineer", "Kami menerima kandidat buta warna." + LONG) == ""
+
+
+def test_risky_titles_and_short_descriptions():
+    assert check("Analis Laboratorium") == "berisiko"
+    assert check("Teknisi Listrik Gedung") == "berisiko"
+    assert check("QA Engineer", desc="") == "belum_dicek"
+    assert check("QA Engineer") == ""
+
+
+def test_disabled_by_default():
+    assert check("QA Engineer", "tidak buta warna" + LONG, profile={}) == ""
+
+
+def test_score_jobs_applies_colorblind_rules(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    req = Job("QA Engineer", "PT A", "Jakarta", description="Wajib tidak buta warna." + LONG)
+    risky = Job("QA Engineer Laboratorium", "PT B", "Jakarta", description="selenium" + LONG)
+    ok = Job("QA Engineer", "PT C", "Jakarta", description="selenium" + LONG)
+    scoring.score_jobs([req, risky, ok], PROFILE, "claude-haiku-5-5")
+    assert req.score == 0 and "buta warna" in req.reason
+    assert risky.colorblind == "berisiko" and risky.score == ok.score - 20
+    assert "cek dulu" in risky.reason
+    assert ok.colorblind == ""
+
+
+def test_cv_txt_cleans_contacts(tmp_path):
+    (tmp_path / "cv.txt").write_text(
+        "Budi Santoso\nbudi.s@gmail.com | +62 812-3456-7890\n\n\nPengalaman: QA Engineer 2 tahun, Selenium")
+    text = cv.load_cv(tmp_path)
+    assert "gmail" not in text and "3456" not in text
+    assert "[email]" in text and "[telepon]" in text and "Selenium" in text
+
+
+def test_cv_docx(tmp_path):
+    xml = ('<w:document><w:body><w:p><w:r><w:t>Pengalaman QA</w:t></w:r></w:p>'
+           '<w:p><w:r><w:t>Skill: Postman</w:t></w:r></w:p></w:body></w:document>')
+    with zipfile.ZipFile(tmp_path / "cv.docx", "w") as z:
+        z.writestr("word/document.xml", xml)
+    assert cv.load_cv(tmp_path) == "Pengalaman QA\nSkill: Postman"
+
+
+def test_no_cv(tmp_path):
+    assert cv.load_cv(tmp_path) == ""
+
+
+def test_cv_sent_to_claude_in_cached_system(monkeypatch):
+    import json
+    import anthropic
+
+    seen = {}
+
+    class M:
+        def create(self, **kw):
+            seen.update(kw)
+            block = type("B", (), {"type": "text", "text": json.dumps({"results": []})})()
+            return type("R", (), {"stop_reason": "end_turn", "content": [block]})()
+
+    class C:
+        messages = M()
+        beta = type("Beta", (), {"messages": M()})()
+
+    monkeypatch.setattr(anthropic, "Anthropic", lambda: C())
+    scoring.claude_score([Job("QA", "PT")], dict(PROFILE, cv="Pengalaman Selenium 3 tahun"),
+                         "claude-haiku-5-5")
+    sys_text = seen["system"][1]["text"]
+    assert "CV KANDIDAT" in sys_text and "Selenium 3 tahun" in sys_text
+    assert seen["system"][1]["cache_control"] == {"type": "ephemeral"}
+    assert "buta warna" in seen["system"][0]["text"]

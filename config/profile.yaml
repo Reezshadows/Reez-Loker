@@ -1,4 +1,8 @@
 # ============================================================
+# CV: taruh file CV kamu di folder ini dengan nama cv.pdf (atau cv.docx / cv.txt).
+# CV dipakai Claude sebagai acuan utama kecocokan. Email & nomor telepon
+# di CV otomatis dihapus sebelum dikirim.
+#
 # PROFIL KAMU — ganti contoh di bawah dengan data kamu sendiri.
 # Semakin lengkap, semakin tepat skor kecocokannya.
 # ============================================================
@@ -42,6 +46,13 @@ exclude_keywords:
   - mlm
   - asuransi
   - target penjualan
+
+# Buta warna: lowongan yang mensyaratkan "tidak buta warna" langsung diberi skor 0.
+# Posisi yang biasanya mensyaratkannya (lab, teknisi listrik, desain grafis, dsb.)
+# diturunkan skornya dan diberi tanda "cek dulu".
+buta_warna:
+  hindari_lowongan_bersyarat: true
+  # posisi_berisiko: [analis laboratorium, teknisi listrik]   # opsional, ganti daftar bawaan
 
 # Catatan bebas untuk Claude (gaya kerja, industri favorit, dsb.)
 catatan: >

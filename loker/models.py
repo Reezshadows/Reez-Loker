@@ -40,6 +40,8 @@ class Job:
     posted: str = ""
     score: int | None = None
     reason: str = ""
+    # Syarat buta warna: "" (aman/tidak disebut), "syarat", "berisiko", "belum_dicek"
+    colorblind: str = ""
 
     @property
     def id(self) -> str:

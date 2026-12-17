@@ -55,6 +55,7 @@ TEMPLATE = """<!DOCTYPE html>
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
   .tag { font-size:12px; padding:2px 8px; border-radius:999px; background:var(--bg);
          border:1px solid var(--line); color:var(--muted); }
+  .tag.warn { color:var(--mid); border-color:var(--mid); }
   .empty { color:var(--muted); text-align:center; padding:40px 0; }
   .stats { color:var(--muted); font-size:13px; margin-bottom:8px; }
 </style>
@@ -85,6 +86,9 @@ const JOBS = JSON.parse(document.getElementById("data").textContent);
 const STATUSES = [["baru","Baru"],["simpan","Disimpan"],["lamar","Dilamar"],
                   ["interview","Interview"],["tolak","Ditolak / lewati"]];
 const KEY = "loker-status-v1";
+const CB = {syarat: ["🚫 syarat tidak buta warna", "warn"],
+            berisiko: ["⚠️ cek syarat buta warna", "warn"],
+            belum_dicek: ["ℹ️ syarat buta warna belum terlihat", ""]};
 let status = JSON.parse(localStorage.getItem(KEY) || "{}");
 let tab = "baru";
 
@@ -117,6 +121,7 @@ function card(j) {
   body.appendChild(el("div", "meta", [j.company, j.location, j.salary].filter(Boolean).join(" · ")));
   if (j.reason) body.appendChild(el("div", "reason", j.reason));
   const row = el("div", "row");
+  if (CB[j.colorblind]) row.appendChild(el("span", "tag " + CB[j.colorblind][1], CB[j.colorblind][0]));
   row.appendChild(el("span", "tag", j.source));
   row.appendChild(el("span", "tag", "ditemukan " + (j.found || "")));
   const sel = el("select"); sel.setAttribute("aria-label", "Status lamaran");

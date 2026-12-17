@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 
 from loker import dashboard
+from loker.cv import load_cv
 from loker.models import Job
 from loker.notify import format_digest, send_telegram
 from loker.scoring import score_jobs
@@ -65,6 +66,9 @@ def collect(settings: dict, profile: dict) -> list[Job]:
 def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
         data_dir: Path = ROOT / "data", docs_dir: Path = ROOT / "docs") -> list[Job]:
     profile = load_yaml(config_dir / "profile.yaml")
+    cv_text = load_cv(config_dir)
+    if cv_text:
+        profile["cv"] = cv_text
     settings = load_yaml(config_dir / "settings.yaml")
     store = Store(data_dir, keep_days=settings.get("keep_days", 45))
 

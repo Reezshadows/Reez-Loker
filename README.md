@@ -7,9 +7,12 @@ Setiap pagi (06:17 WIB) aplikasi ini otomatis:
    - **Jooble API** (agregator gratis)
    - **channel Telegram** loker publik
 2. **Membuang duplikat** (lowongan yang sama dari beberapa sumber dihitung satu).
-3. **Memberi skor kecocokan 0–100** dengan profilmu, beserta alasannya.
+3. **Memberi skor kecocokan 0–100** dengan profil dan **CV** kamu, beserta alasannya.
    - Tanpa API key: skor berbasis kata kunci (gratis).
    - Dengan `ANTHROPIC_API_KEY`: Claude membaca isi lowongan dan menilainya (lebih tepat, berbayar kecil).
+   - **Filter buta warna:** lowongan yang mensyaratkan "tidak buta warna" langsung diberi skor 0.
+     Posisi yang biasanya mensyaratkannya (lab, teknisi listrik, desain grafis, dsb.) diturunkan skornya dan diberi tanda ⚠️.
+     Lowongan yang deskripsinya terlalu pendek untuk dicek (umumnya dari email alert/Jooble) diberi tanda ℹ️.
 4. **Memperbarui dashboard** (`docs/index.html`) yang bisa dicari dan difilter, sekaligus untuk melacak status lamaran (Disimpan → Dilamar → Interview).
 5. **Mengirim ringkasan ke Telegram** berisi lowongan dengan skor ≥ 70.
 
@@ -19,7 +22,10 @@ Semuanya berjalan gratis di **GitHub Actions**, tanpa server.
 
 ## Langkah pemasangan
 
-### 1. Isi profil kamu
+### 1. Isi profil & CV kamu
+Taruh CV di `config/cv.pdf` (bisa juga `cv.docx` atau `cv.txt`). CV dari hasil scan/foto tidak bisa dibaca, jadi pakai PDF yang teksnya bisa disalin, atau `cv.txt`.
+Email dan nomor telepon di CV otomatis dihapus sebelum dikirim ke Claude.
+
 Edit `config/profile.yaml`: posisi yang dicari, skill, lokasi, gaji, dan hal yang dihindari.
 Lalu cek `config/settings.yaml`, terutama **daftar channel Telegram**: ganti contohnya dengan channel loker yang kamu ikuti.
 
@@ -76,7 +82,8 @@ Aturan pakai LinkedIn melarangnya, dan akun yang ketahuan bisa diblokir. JobStre
 ```
 config/          profil & pengaturan (edit ini)
 loker/sources/   pengambil data: gmail_alerts, jooble, telegram_channels
-loker/scoring.py penilaian (kata kunci / Claude)
+loker/scoring.py penilaian (kata kunci / Claude) + filter buta warna
+loker/cv.py      pembaca CV (pdf/docx/txt)
 loker/store.py   penyimpanan + anti-duplikat (data/*.json)
 loker/dashboard.py  pembuat docs/index.html
 loker/notify.py  ringkasan Telegram
