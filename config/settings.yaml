@@ -26,6 +26,8 @@ gmail:
 
 jooble:
   enabled: true
+  # Alamat API. Jika hasil kosong / error 403, coba "id.jooble.org".
+  host: jooble.org
   # Kosongkan untuk otomatis memakai target_roles × locations dari profile.yaml
   searches:
     - {keywords: "quality assurance", location: "Karawang"}

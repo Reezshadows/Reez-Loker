@@ -51,7 +51,8 @@ def collect(settings: dict, profile: dict) -> list[Job]:
 
     j = settings.get("jooble", {})
     if j.get("enabled") and env.get("JOOBLE_API_KEY"):
-        jobs += jooble.fetch(env["JOOBLE_API_KEY"], jooble_searches(j, profile))
+        jobs += jooble.fetch(env["JOOBLE_API_KEY"], jooble_searches(j, profile),
+                            host=j.get("host", "jooble.org"))
     elif j.get("enabled"):
         log.info("Jooble dilewati (JOOBLE_API_KEY belum diisi)")
 
