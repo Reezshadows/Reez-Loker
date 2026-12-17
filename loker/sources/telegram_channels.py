@@ -25,9 +25,8 @@ POSITION_HINT = re.compile(r"^(?:posisi|position|jabatan|role)\s*[:\-]\s*(.+)$",
 LOCATION_HINT = re.compile(r"^(?:lokasi|location|penempatan)\s*[:\-]\s*(.+)$", re.I)
 
 
-def message_to_job(text: str, channel: str, msg_id: int, date: str = "") -> Job | None:
-    if not text or not LOKER_HINT.search(text):
-        return None
+def parse_fields(text: str) -> tuple[str, str, str]:
+    """Ambil (posisi, perusahaan, lokasi) dari teks lowongan bebas."""
     lines = [l.strip(" *_•-#📌✅🔥").strip() for l in text.splitlines() if l.strip()]
     title = company = location = ""
     for line in lines[:15]:
@@ -39,10 +38,17 @@ def message_to_job(text: str, channel: str, msg_id: int, date: str = "") -> Job 
             location = m.group(1)
     if not title:
         title = lines[0][:120] if lines else "Lowongan"
+    return title.strip(), company.strip(), location.strip()
+
+
+def message_to_job(text: str, channel: str, msg_id: int, date: str = "") -> Job | None:
+    if not text or not LOKER_HINT.search(text):
+        return None
+    title, company, location = parse_fields(text)
     return Job(
-        title=title.strip(),
-        company=company.strip(),
-        location=location.strip(),
+        title=title,
+        company=company,
+        location=location,
         url=f"https://t.me/{channel}/{msg_id}",
         source=f"telegram/{channel}",
         description=text[:1500],

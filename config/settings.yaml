@@ -38,3 +38,19 @@ telegram_channels:
   channels:
     - lokerjakarta
     - infolokerit
+
+google_alerts:
+  enabled: true
+  # Untuk postingan loker LinkedIn dari HRD yang publik (diindeks Google).
+  # 1. Buka https://www.google.com/alerts
+  # 2. Ketik kueri, contoh:  site:linkedin.com/posts hiring "QA Engineer"
+  #    (buat beberapa: "lowongan QA", "we are hiring tester", dsb.)
+  # 3. Tampilkan opsi → Seberapa sering: "Saat ada" · Kirim ke: "Umpan RSS" → Buat Notifikasi
+  # 4. Klik ikon RSS di samping alert, salin URL-nya ke bawah ini.
+  feeds: []
+  #  - https://www.google.com/alerts/feeds/0123456789/1111111111
+
+telegram_inbox:
+  # Bagikan postingan loker (dari LinkedIn, IG, WA, dll.) ke bot Telegram kamu;
+  # postingan itu ikut dinilai dan masuk dashboard pada putaran berikutnya.
+  enabled: true

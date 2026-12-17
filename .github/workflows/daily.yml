@@ -1,8 +1,10 @@
-name: Cari lowongan harian
+name: Cari lowongan
 
 on:
   schedule:
-    - cron: "17 23 * * *"   # 06:17 WIB setiap hari (GitHub memakai UTC)
+    # 3× sehari (GitHub memakai UTC): 06:17, 12:17, 19:17 WIB.
+    # Pesan yang kamu bagikan ke bot hanya disimpan Telegram 24 jam.
+    - cron: "17 23,5,12 * * *"
   workflow_dispatch:         # tombol "Run workflow" untuk jalan manual
 
 permissions:

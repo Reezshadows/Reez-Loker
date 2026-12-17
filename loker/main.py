@@ -17,7 +17,7 @@ from loker.cv import load_cv, load_cv_base64
 from loker.models import Job
 from loker.notify import format_digest, send_telegram
 from loker.scoring import score_jobs
-from loker.sources import gmail_alerts, jooble, telegram_channels
+from loker.sources import gmail_alerts, google_alerts, jooble, telegram_channels, telegram_inbox
 from loker.store import Store
 
 log = logging.getLogger("loker")
@@ -59,6 +59,14 @@ def collect(settings: dict, profile: dict) -> list[Job]:
     if t.get("enabled") and t.get("channels"):
         jobs += telegram_channels.fetch(t["channels"])
 
+    ga = settings.get("google_alerts", {})
+    if ga.get("enabled") and ga.get("feeds"):
+        jobs += google_alerts.fetch(ga["feeds"])
+
+    inbox = settings.get("telegram_inbox", {})
+    if inbox.get("enabled") and env.get("TELEGRAM_BOT_TOKEN") and env.get("TELEGRAM_CHAT_ID"):
+        jobs += telegram_inbox.fetch(env["TELEGRAM_BOT_TOKEN"], env["TELEGRAM_CHAT_ID"])
+
     log.info("Total terkumpul: %d lowongan", len(jobs))
     return jobs
 
@@ -97,7 +105,8 @@ def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
                     keep_days=settings.get("keep_days", 45))
 
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
-    if token and chat and new:
+    # Workflow jalan beberapa kali sehari: kirim hanya jika ada lowongan cocok yang baru.
+    if token and chat and good:
         send_telegram(token, chat, format_digest(good[:25], len(new)))
     return new
 
