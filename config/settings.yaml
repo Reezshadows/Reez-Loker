@@ -27,8 +27,15 @@ gmail:
 jooble:
   enabled: true
   # Kosongkan untuk otomatis memakai target_roles × locations dari profile.yaml
-  searches: []
-  #  - {keywords: "QA Engineer", location: "Jakarta"}
+  searches:
+    - {keywords: "quality assurance", location: "Karawang"}
+    - {keywords: "quality assurance", location: "Bekasi"}
+    - {keywords: "QA officer", location: "Jawa Barat"}
+    - {keywords: "food safety", location: "Jawa Barat"}
+    - {keywords: "halal", location: "Jawa Barat"}
+    - {keywords: "document control", location: "Jawa Barat"}
+    - {keywords: "ppic", location: "Karawang"}
+    - {keywords: "ppic", location: "Bekasi"}
 
 telegram_channels:
   enabled: true

@@ -19,6 +19,8 @@ TEMPLATE = """<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com">
+<meta name="loker-updated" content="__STAMP__">
 <meta name="theme-color" content="#2f5bea">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Loker">
@@ -72,6 +74,17 @@ TEMPLATE = """<!DOCTYPE html>
     .job { grid-template-columns:44px 1fr; gap:10px; padding:12px; }
     .score { font-size:17px; padding:6px 0; }
   }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  button.primary, .actions button, .setup button { font:inherit; font-size:14px; padding:8px 12px;
+    border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.6; cursor:default; }
+  #refresh-status { margin-top:6px; }
+  .setup { margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:10px;
+           background:var(--card); font-size:14px; }
+  .setup ol { padding-left:20px; margin:8px 0; }
+  .setup input { width:100%; margin:6px 0; }
+  .setup a, #refresh-status a { color:var(--accent); }
   .tag.warn { color:var(--mid); border-color:var(--mid); }
   .empty { color:var(--muted); text-align:center; padding:40px 0; }
   .stats { color:var(--muted); font-size:13px; margin-bottom:8px; }
@@ -81,6 +94,26 @@ TEMPLATE = """<!DOCTYPE html>
 <header>
   <h1>Lowongan untuk __NAME__</h1>
   <div class="sub">Diperbarui __UPDATED__ · __TOTAL__ lowongan dalam __DAYS__ hari terakhir</div>
+  <div class="actions">
+    <button id="btn-search" class="primary">🔍 Cari loker baru sekarang</button>
+    <button id="btn-reload">↻ Muat ulang</button>
+  </div>
+  <div id="refresh-status" class="sub" role="status" aria-live="polite"></div>
+  <div id="setup" class="setup" hidden>
+    <b>Sekali saja: hubungkan tombol ini ke GitHub</b>
+    <ol>
+      <li>Buka <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">pembuatan token GitHub</a> (login dulu).</li>
+      <li>Token name: <i>loker-hp</i> · Expiration: pilih 1 tahun.</li>
+      <li>Repository access: <b>Only select repositories</b> → pilih repo loker kamu.</li>
+      <li>Permissions → Repository permissions → <b>Actions: Read and write</b>.</li>
+      <li><b>Generate token</b>, salin, lalu tempel di bawah.</li>
+    </ol>
+    <input id="tok" type="password" placeholder="github_pat_…" autocomplete="off">
+    <button id="tok-save" class="primary">Simpan</button>
+    <button id="tok-cancel">Batal</button>
+    <div class="sub">Token hanya tersimpan di browser perangkat ini dan hanya bisa menjalankan pencarian loker di repo itu.
+      Tanpa token, kamu tetap bisa menjalankan pencarian lewat <a id="actions-link" target="_blank" rel="noopener">halaman Actions</a> → <i>Run workflow</i>.</div>
+  </div>
 </header>
 <div class="controls">
   <input type="search" id="q" placeholder="Cari judul, perusahaan, lokasi…">
@@ -167,6 +200,73 @@ function render() {
 }
 ["q", "min", "src"].forEach(id => $(id).addEventListener("input", render));
 render();
+// ---- Cari loker baru sekarang (menjalankan GitHub Actions) & muat ulang ----
+const REPO = __REPO__ || (location.hostname.endsWith(".github.io")
+  ? location.hostname.split(".")[0] + "/" + (location.pathname.split("/")[1] || "") : "");
+const WF = "daily.yml", TKEY = "loker-gh-token";
+const STAMP = document.querySelector('meta[name="loker-updated"]').content;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const statusEl = $("refresh-status");
+const say = (text, link) => { statusEl.textContent = text;
+  if (link) { const a = el("a", null, " Lihat log"); a.href = link; a.target = "_blank"; statusEl.appendChild(a); } };
+const freshUrl = () => location.pathname + "?t=" + Date.now();
+if (REPO) $("actions-link").href = `https://github.com/${REPO}/actions/workflows/${WF}`;
+
+$("btn-reload").onclick = () => location.replace(freshUrl());
+$("tok-cancel").onclick = () => { $("setup").hidden = true; };
+$("tok-save").onclick = () => {
+  const t = $("tok").value.trim();
+  if (!t) return;
+  localStorage.setItem(TKEY, t); $("tok").value = ""; $("setup").hidden = true; searchNow();
+};
+$("btn-search").onclick = () => searchNow();
+
+async function gh(path, opt = {}) {
+  return fetch(`https://api.github.com/repos/${REPO}${path}`, { ...opt, cache: "no-store",
+    headers: { Authorization: `Bearer ${localStorage.getItem(TKEY)}`,
+               Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
+}
+
+async function searchNow() {
+  if (!REPO) { say("Alamat repo tidak dikenali. Buka dashboard lewat GitHub Pages."); return; }
+  if (!localStorage.getItem(TKEY)) { $("setup").hidden = false; return; }
+  const btn = $("btn-search"); btn.disabled = true;
+  try {
+    const since = new Date(Date.now() - 60000).toISOString();
+    say("Memulai pencarian…");
+    const r = await gh(`/actions/workflows/${WF}/dispatches`,
+                       { method: "POST", body: JSON.stringify({ ref: "main" }) });
+    if ([401, 403, 404].includes(r.status)) {
+      localStorage.removeItem(TKEY); $("setup").hidden = false;
+      say("Token tidak valid atau izinnya kurang (perlu Actions: Read and write). Buat ulang token."); return;
+    }
+    if (!r.ok) { say(`Gagal memulai (${r.status}). Coba lagi sebentar lagi.`); return; }
+    let run = null;
+    for (let i = 0; i < 90; i++) {           // maks ±15 menit
+      await sleep(10000);
+      const res = await gh(`/actions/workflows/${WF}/runs?event=workflow_dispatch&per_page=1`);
+      const latest = res.ok ? (await res.json()).workflow_runs?.[0] : null;
+      if (!latest || latest.created_at < since) { say("Menunggu antrean GitHub…"); continue; }
+      run = latest;
+      if (run.status !== "completed") {
+        say(run.status === "queued" ? "Antre di GitHub…" : "Sedang mengumpulkan & menilai loker… (1–3 menit)"); continue;
+      }
+      break;
+    }
+    if (!run || run.status !== "completed") { say("Masih berjalan. Tekan Muat ulang beberapa menit lagi."); return; }
+    if (run.conclusion !== "success") { say("Pencarian gagal.", run.html_url); return; }
+    say("Selesai! Menunggu dashboard diperbarui… (±1–2 menit)");
+    for (let i = 0; i < 30; i++) {
+      await sleep(10000);
+      const page = await fetch(freshUrl(), { cache: "no-store" }).then(x => x.text()).catch(() => "");
+      if (page && !page.includes(`content="${STAMP}"`)) { location.replace(freshUrl()); return; }
+    }
+    say("Pencarian selesai, tapi dashboard belum berubah. Tekan Muat ulang sebentar lagi.");
+  } catch (e) {
+    say("Tidak bisa terhubung ke GitHub. Periksa koneksi internet.");
+  } finally { btn.disabled = false; }
+}
+
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("sw.js");
 }
@@ -231,7 +331,7 @@ def write_assets(out_dir: Path) -> None:
 
 
 def build(jobs: list[dict], out_path: str | Path, name: str = "", keep_days: int = 45,
-          now: datetime | None = None) -> Path:
+          now: datetime | None = None, repo: str = "") -> Path:
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     now = (now or datetime.now(WIB)).astimezone(WIB)
@@ -242,6 +342,8 @@ def build(jobs: list[dict], out_path: str | Path, name: str = "", keep_days: int
             .replace("__UPDATED__", f"{now.day} {BULAN[now.month - 1]} {now:%Y %H:%M} WIB")
             .replace("__TOTAL__", str(len(jobs)))
             .replace("__DAYS__", str(keep_days))
+            .replace("__STAMP__", now.isoformat(timespec="seconds"))
+            .replace("__REPO__", json.dumps(repo or ""))
             .replace("__DATA__", data))
     out.write_text(page, encoding="utf-8")
     write_assets(out.parent)

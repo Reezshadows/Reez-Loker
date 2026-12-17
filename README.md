@@ -94,6 +94,13 @@ Dashboard dibuat sebagai **web app yang bisa dipasang di HP**: ada ikon di layar
 
 Kalau repo-nya private (dengan GitHub Pro), profil dan CV boleh disimpan sebagai file biasa.
 
+**Ambil loker terbaru kapan saja.** Di atas dashboard ada dua tombol:
+- **🔍 Cari loker baru sekarang**: menjalankan pencarian saat itu juga (1–3 menit), lalu dashboard termuat ulang otomatis.
+  Saat pertama kali dipakai, tombol ini meminta *token GitHub* (langkahnya tampil di layar): buat di
+  https://github.com/settings/personal-access-tokens/new → *Only select repositories* (repo ini) → izin **Actions: Read and write**.
+  Token hanya disimpan di browser perangkat itu.
+- **↻ Muat ulang**: menampilkan data terbaru yang sudah ada.
+
 Status lamaran (Disimpan/Dilamar/...) tersimpan **per perangkat**: status yang ditandai di HP tidak otomatis muncul di laptop.
 
 ---

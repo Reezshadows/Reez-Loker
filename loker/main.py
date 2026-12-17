@@ -102,7 +102,8 @@ def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
     store.add(new)
     store.save()
     dashboard.build(store.jobs, docs_dir / "index.html", profile.get("nama", ""),
-                    keep_days=settings.get("keep_days", 45))
+                    keep_days=settings.get("keep_days", 45),
+                    repo=os.environ.get("GITHUB_REPOSITORY", ""))
 
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     # Workflow jalan beberapa kali sehari: kirim hanya jika ada lowongan cocok yang baru.

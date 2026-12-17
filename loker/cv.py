@@ -6,6 +6,7 @@ karena tidak dibutuhkan untuk menilai lowongan.
 from __future__ import annotations
 
 import base64
+import html
 import binascii
 import io
 import logging
@@ -15,9 +16,10 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 CANDIDATES = ["cv.pdf", "cv.docx", "cv.txt", "cv.md"]
-MAX_CHARS = 12000
+MAX_CHARS = 20000
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+LINKEDIN_RE = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/in/\S+", re.I)
 PHONE_RE = re.compile(r"(?:\+62|62|0)[\s\-.]?8[\d\s\-.]{7,14}\d")
 
 
@@ -30,14 +32,18 @@ def _pdf_text(path) -> str:
 def _docx_text(path) -> str:
     with zipfile.ZipFile(path) as z:
         xml = z.read("word/document.xml").decode("utf-8", errors="replace")
+    # Angka posisi gambar/kotak teks (wp:posOffset dsb.) bukan isi CV.
+    xml = re.sub(r"<wp:posOffset>.*?</wp:posOffset>", "", xml, flags=re.S)
+    xml = re.sub(r"<w:instrText[^>]*>.*?</w:instrText>", "", xml, flags=re.S)
     xml = re.sub(r"</w:p>", "\n", xml)
     xml = re.sub(r"<w:tab/>", " ", xml)
-    return re.sub(r"<[^>]+>", "", xml)
+    return html.unescape(re.sub(r"<[^>]+>", "", xml))
 
 
 def clean(text: str) -> str:
     text = EMAIL_RE.sub("[email]", text)
     text = PHONE_RE.sub("[telepon]", text)
+    text = LINKEDIN_RE.sub("[linkedin]", text)
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text)
     return text.strip()[:MAX_CHARS]

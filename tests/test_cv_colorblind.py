@@ -109,3 +109,19 @@ def test_dashboard_writes_pwa_assets(tmp_path):
     for f in ["manifest.webmanifest", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "robots.txt"]:
         assert (tmp_path / f).exists(), f
     assert json.loads((tmp_path / "manifest.webmanifest").read_text())["display"] == "standalone"
+
+
+def test_dashboard_embeds_repo_and_stamp(tmp_path):
+    from loker import dashboard
+    page = dashboard.build([], tmp_path / "index.html", repo="a/b").read_text()
+    assert 'const REPO = "a/b" ||' in page
+    assert 'name="loker-updated" content="20' in page
+    assert "api.github.com" in page and "btn-search" in page
+
+
+def test_docx_entities_and_offsets(tmp_path):
+    xml = ('<w:document><wp:posOffset>75844</wp:posOffset><w:p><w:t>QA &amp; QC</w:t></w:p>'
+           '<w:p><w:t>linkedin.com/in/someone</w:t></w:p></w:document>')
+    with zipfile.ZipFile(tmp_path / "cv.docx", "w") as z:
+        z.writestr("word/document.xml", xml)
+    assert cv.load_cv(tmp_path) == "QA & QC\n[linkedin]"
