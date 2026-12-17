@@ -3,3 +3,6 @@ __pycache__/
 .env
 *.session
 .pytest_cache/
+
+# Repo public: jangan pernah commit CV. Simpan di GitHub Secret CV_BASE64.
+config/cv.*
