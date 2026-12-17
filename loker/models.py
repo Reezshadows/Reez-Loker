@@ -42,6 +42,8 @@ class Job:
     reason: str = ""
     # Syarat buta warna: "" (aman/tidak disebut), "syarat", "berisiko", "belum_dicek"
     colorblind: str = ""
+    # Syarat pendidikan yang terdeteksi, mis. "D3/S1"; "" = tidak disebut
+    education: str = ""
 
     @property
     def id(self) -> str:

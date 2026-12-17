@@ -16,9 +16,10 @@ import yaml
 
 from loker import dashboard
 from loker.cv import load_cv, load_cv_base64
+from loker import education
 from loker.models import Job
 from loker.notify import format_digest, send_telegram
-from loker.scoring import score_jobs
+from loker.scoring import colorblind_check, score_jobs
 from loker.sources import gmail_alerts, google_alerts, jooble, telegram_channels, telegram_inbox
 from loker.store import Store
 
@@ -31,8 +32,11 @@ def load_yaml(path: Path) -> dict:
 
 
 def jooble_searches(settings: dict, profile: dict) -> list[dict]:
-    if settings.get("searches"):
-        return settings["searches"]
+    explore = settings.get("eksplorasi") or {}
+    extra = [{"keywords": k, "location": l}
+             for l in explore.get("lokasi", []) for k in explore.get("kata_kunci", [])]
+    if settings.get("searches") or extra:
+        return list(settings.get("searches") or []) + extra
     locs = [l for l in profile.get("locations", []) if l.lower() != "remote"] or [""]
     return [{"keywords": r, "location": l} for r in profile.get("target_roles", []) for l in locs]
 
@@ -72,6 +76,41 @@ def collect(settings: dict, profile: dict) -> list[Job]:
 
     log.info("Total terkumpul: %d lowongan", len(jobs))
     return jobs
+
+
+EDU_LEVEL = {"SMA": 1.0, "SMK": 1.0, "D1": 1.5, "D2": 1.5, "D3": 2.0, "D4": 3.0, "S1": 3.0,
+             "S2": 4.0, "S3": 5.0}
+
+
+def keep_job(job: Job, settings: dict, profile: dict) -> bool:
+    """Filter keras (lowongan disembunyikan, bukan sekadar skor rendah)."""
+    text = f"{job.title}\n{job.description}"
+    edu = settings.get("filter_pendidikan") or {}
+    ok, job.education = education.passes(
+        text,
+        EDU_LEVEL.get(str(edu.get("minimal", "D3")).upper(), 2.0),
+        EDU_LEVEL.get(str(edu.get("maksimal", "S1")).upper(), 3.0),
+        edu.get("tampilkan_jika_tidak_disebut", True),
+    )
+    if edu.get("aktif", True) and not ok:
+        return False
+    if settings.get("sembunyikan_syarat_buta_warna", True) and colorblind_check(job, profile) == "syarat":
+        return False
+    return True
+
+
+def apply_filters(jobs: list[Job], settings: dict, profile: dict) -> list[Job]:
+    kept = [j for j in jobs if keep_job(j, settings, profile)]
+    if len(kept) != len(jobs):
+        log.info("Filter pendidikan/buta warna: %d dari %d disembunyikan", len(jobs) - len(kept), len(jobs))
+    return kept
+
+
+def purge_store(store: Store, settings: dict, profile: dict) -> None:
+    """Terapkan filter juga ke lowongan lama (mis. setelah pengaturan filter diubah)."""
+    found = {d["id"]: d.get("found") for d in store.jobs}
+    kept = apply_filters([Job.from_dict(d) for d in store.jobs], settings, profile)
+    store.jobs = [dict(j.to_dict(), found=found.get(j.id)) for j in kept]
 
 
 def profile_hash(profile: dict) -> str:
@@ -115,8 +154,16 @@ def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
     if not dry_run:
         rescore_if_profile_changed(store, profile, data_dir, model)
 
+    if not dry_run:
+        purge_store(store, settings, profile)
+
     new = store.filter_new(collect(settings, profile))
     log.info("Lowongan baru (belum pernah dilihat): %d", len(new))
+    # Yang tersaring tetap dicatat sebagai "sudah dilihat" supaya tidak diproses ulang.
+    hidden = [j for j in new if not keep_job(j, settings, profile)]
+    new = [j for j in new if j not in hidden]
+    if hidden:
+        log.info("Filter pendidikan/buta warna: %d lowongan baru disembunyikan", len(hidden))
     score_jobs(new, profile, model)
     new.sort(key=lambda j: j.score or 0, reverse=True)
 
@@ -130,6 +177,7 @@ def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
         return new
 
     store.add(new)
+    store.mark_seen(hidden)
     store.save()
     dashboard.build(store.jobs, docs_dir / "index.html", profile.get("nama", ""),
                     keep_days=settings.get("keep_days", 45),

@@ -67,7 +67,7 @@ TEMPLATE = """<!DOCTYPE html>
   @media (max-width: 600px) {
     header { padding:14px 12px 4px; } h1 { font-size:19px; }
     .controls { position:static; padding:8px 12px; }
-    .controls select { flex:1 1 40%; }
+    .controls select { flex:1 1 30%; min-width:0; }
     .tabs { flex-wrap:nowrap; overflow-x:auto; width:100%; scrollbar-width:none; }
     .tabs button { white-space:nowrap; flex:0 0 auto; }
     main { padding:10px 12px 40px; }
@@ -117,11 +117,15 @@ TEMPLATE = """<!DOCTYPE html>
 </header>
 <div class="controls">
   <input type="search" id="q" placeholder="Cari judul, perusahaan, lokasi…">
-  <select id="min" aria-label="Skor minimal">
-    <option value="0">Semua skor</option>
+  <select id="min" aria-label="Skor kecocokan CV minimal">
+    <option value="0" selected>Semua skor</option>
     <option value="40">Skor ≥ 40</option>
-    <option value="60" selected>Skor ≥ 60</option>
+    <option value="60">Skor ≥ 60</option>
     <option value="80">Skor ≥ 80</option>
+  </select>
+  <select id="edu" aria-label="Pendidikan">
+    <option value="">Pendidikan: semua</option>
+    <option value="known">Hanya yang jelas D3/S1</option>
   </select>
   <select id="src" aria-label="Sumber"><option value="">Semua sumber</option></select>
   <div class="tabs" id="tabs"></div>
@@ -164,6 +168,7 @@ function renderTabs() {
 function card(j) {
   const s = j.score ?? 0;
   const c = el("div", "job");
+  c.title = "Skor = kecocokan dengan CV";
   c.appendChild(el("div", "score " + (s >= 75 ? "s-hi" : s >= 50 ? "s-mid" : "s-lo"), s));
   const body = el("div");
   const a = el("a", "title", j.title); a.href = safeUrl(j.url); a.target = "_blank"; a.rel = "noopener";
@@ -172,6 +177,7 @@ function card(j) {
   if (j.reason) body.appendChild(el("div", "reason", j.reason));
   const row = el("div", "row");
   if (CB[j.colorblind]) row.appendChild(el("span", "tag " + CB[j.colorblind][1], CB[j.colorblind][0]));
+  row.appendChild(el("span", "tag", "🎓 " + (j.education || "pendidikan tidak disebut")));
   row.appendChild(el("span", "tag", j.source));
   row.appendChild(el("span", "tag", "ditemukan " + (j.found || "")));
   const sel = el("select"); sel.setAttribute("aria-label", "Status lamaran");
@@ -191,6 +197,7 @@ function render() {
   const rows = JOBS.filter(j => (status[j.id] || "baru") === tab)
     .filter(j => tab !== "baru" || (j.score ?? 0) >= min)
     .filter(j => !src || srcName(j.source) === src)
+    .filter(j => $("edu").value !== "known" || !!j.education)
     .filter(j => !q || [j.title, j.company, j.location].join(" ").toLowerCase().includes(q))
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.found || "").localeCompare(a.found || ""));
   $("stats").textContent = `${rows.length} lowongan ditampilkan`;
@@ -198,7 +205,7 @@ function render() {
   if (!rows.length) list.appendChild(el("div", "empty", "Belum ada lowongan di sini."));
   rows.forEach(j => list.appendChild(card(j)));
 }
-["q", "min", "src"].forEach(id => $(id).addEventListener("input", render));
+["q", "min", "src", "edu"].forEach(id => $(id).addEventListener("input", render));
 render();
 // ---- Cari loker baru sekarang (menjalankan GitHub Actions) & muat ulang ----
 const REPO = __REPO__ || (location.hostname.endsWith(".github.io")

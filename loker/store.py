@@ -44,6 +44,11 @@ class Store:
         self.jobs = [j for j in self.jobs if j.get("found", today_s) >= cutoff]
         self.jobs.sort(key=lambda j: (j.get("found", ""), j.get("score") or 0), reverse=True)
 
+    def mark_seen(self, jobs: list[Job], today: date | None = None) -> None:
+        today_s = (today or date.today()).isoformat()
+        for j in jobs:
+            self.seen[j.id] = today_s
+
     def save(self) -> None:
         self.seen_path.write_text(json.dumps(self.seen, indent=1), encoding="utf-8")
         self.jobs_path.write_text(json.dumps(self.jobs, ensure_ascii=False, indent=1), encoding="utf-8")
