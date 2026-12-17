@@ -1,0 +1,40 @@
+# ============================================================
+# PENGATURAN SUMBER & NOTIFIKASI
+# Rahasia (password, API key, token) TIDAK ditulis di sini,
+# tapi di GitHub Secrets (lihat README).
+# ============================================================
+
+# Skor minimal agar lowongan dikirim ke Telegram
+min_score_notify: 70
+
+# Model Claude untuk penilaian (hanya dipakai jika ANTHROPIC_API_KEY diisi).
+# claude-opus-5-5  : paling akurat (perkiraan ±Rp 5.000/hari untuk ±100 lowongan)
+# claude-haiku-5-5 : jauh lebih murah (perkiraan ±Rp 150/hari), sedikit kurang teliti
+# Tanpa API key → pakai skor kata kunci (gratis).
+claude_model: claude-opus-5-5
+
+# Simpan lowongan di dashboard selama N hari
+keep_days: 45
+
+gmail:
+  enabled: true
+  # Sintaks pencarian Gmail. newer_than:2d = 2 hari terakhir.
+  query: >-
+    newer_than:2d
+    (from:jobalerts-noreply@linkedin.com OR from:jobs-noreply@linkedin.com
+     OR from:jobstreet.com OR from:seek.com OR from:glints.com OR from:kalibrr.com)
+
+jooble:
+  enabled: true
+  # Kosongkan untuk otomatis memakai target_roles × locations dari profile.yaml
+  searches: []
+  #  - {keywords: "QA Engineer", location: "Jakarta"}
+
+telegram_channels:
+  enabled: true
+  # CONTOH — ganti dengan channel loker publik yang kamu ikuti (tanpa @).
+  # Cek dulu bahwa channel-nya ada & aktif:
+  # buka https://t.me/s/<username> di browser.
+  channels:
+    - lokerjakarta
+    - infolokerit

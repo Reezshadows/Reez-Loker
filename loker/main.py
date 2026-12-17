@@ -1,0 +1,105 @@
+"""Jalankan satu putaran: kumpulkan → buang duplikat → nilai → simpan → dashboard → notifikasi.
+
+    python -m loker.main            # jalan normal
+    python -m loker.main --dry-run  # tanpa simpan & tanpa kirim Telegram
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+from pathlib import Path
+
+import yaml
+
+from loker import dashboard
+from loker.models import Job
+from loker.notify import format_digest, send_telegram
+from loker.scoring import score_jobs
+from loker.sources import gmail_alerts, jooble, telegram_channels
+from loker.store import Store
+
+log = logging.getLogger("loker")
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_yaml(path: Path) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def jooble_searches(settings: dict, profile: dict) -> list[dict]:
+    if settings.get("searches"):
+        return settings["searches"]
+    locs = [l for l in profile.get("locations", []) if l.lower() != "remote"] or [""]
+    return [{"keywords": r, "location": l} for r in profile.get("target_roles", []) for l in locs]
+
+
+def collect(settings: dict, profile: dict) -> list[Job]:
+    env = os.environ
+    jobs: list[Job] = []
+
+    g = settings.get("gmail", {})
+    if g.get("enabled") and env.get("GMAIL_ADDRESS") and env.get("GMAIL_APP_PASSWORD"):
+        try:
+            jobs += gmail_alerts.fetch(env["GMAIL_ADDRESS"], env["GMAIL_APP_PASSWORD"],
+                                       " ".join(g.get("query", "").split()))
+        except Exception as e:  # login gagal, IMAP mati, dsb. — sumber lain tetap jalan
+            log.warning("Gmail gagal: %s", e)
+    elif g.get("enabled"):
+        log.info("Gmail dilewati (GMAIL_ADDRESS / GMAIL_APP_PASSWORD belum diisi)")
+
+    j = settings.get("jooble", {})
+    if j.get("enabled") and env.get("JOOBLE_API_KEY"):
+        jobs += jooble.fetch(env["JOOBLE_API_KEY"], jooble_searches(j, profile))
+    elif j.get("enabled"):
+        log.info("Jooble dilewati (JOOBLE_API_KEY belum diisi)")
+
+    t = settings.get("telegram_channels", {})
+    if t.get("enabled") and t.get("channels"):
+        jobs += telegram_channels.fetch(t["channels"])
+
+    log.info("Total terkumpul: %d lowongan", len(jobs))
+    return jobs
+
+
+def run(dry_run: bool = False, config_dir: Path = ROOT / "config",
+        data_dir: Path = ROOT / "data", docs_dir: Path = ROOT / "docs") -> list[Job]:
+    profile = load_yaml(config_dir / "profile.yaml")
+    settings = load_yaml(config_dir / "settings.yaml")
+    store = Store(data_dir, keep_days=settings.get("keep_days", 45))
+
+    new = store.filter_new(collect(settings, profile))
+    log.info("Lowongan baru (belum pernah dilihat): %d", len(new))
+    score_jobs(new, profile, settings.get("claude_model", "claude-opus-5-5"))
+    new.sort(key=lambda j: j.score or 0, reverse=True)
+
+    threshold = settings.get("min_score_notify", 70)
+    good = [j for j in new if (j.score or 0) >= threshold]
+    for j in good[:10]:
+        log.info("  %3d  %s — %s", j.score, j.title, j.company)
+
+    if dry_run:
+        log.info("Dry run: tidak menyimpan dan tidak mengirim Telegram")
+        return new
+
+    store.add(new)
+    store.save()
+    dashboard.build(store.jobs, docs_dir / "index.html", profile.get("nama", ""),
+                    keep_days=settings.get("keep_days", 45))
+
+    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if token and chat and new:
+        send_telegram(token, chat, format_digest(good[:25], len(new)))
+    return new
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Pencari lowongan kerja pribadi")
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    run(dry_run=args.dry_run)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,49 @@
+# ============================================================
+# PROFIL KAMU — ganti contoh di bawah dengan data kamu sendiri.
+# Semakin lengkap, semakin tepat skor kecocokannya.
+# ============================================================
+
+nama: "Nama Kamu"
+
+# Posisi yang dicari (dipakai untuk skor + kata kunci pencarian Jooble)
+target_roles:
+  - QA Engineer
+  - Software Tester
+  - Quality Assurance
+
+# Skill utama (dicocokkan dengan deskripsi lowongan)
+skills:
+  - manual testing
+  - automation testing
+  - selenium
+  - postman
+  - sql
+  - jira
+
+pengalaman_tahun: 2
+pendidikan: "S1 Teknik Informatika"
+
+# Lokasi yang diinginkan. Tulis "remote" kalau mau kerja jarak jauh.
+locations:
+  - Jakarta
+  - Tangerang
+  - remote
+
+gaji_minimal: "Rp 7.000.000"   # opsional, hanya dibaca oleh Claude
+
+# Judul lowongan yang PASTI tidak mau (langsung skor 0)
+exclude_titles:
+  - sales
+  - marketing executive
+  - telemarketing
+
+# Kata di deskripsi yang tidak mau (langsung skor 0)
+exclude_keywords:
+  - mlm
+  - asuransi
+  - target penjualan
+
+# Catatan bebas untuk Claude (gaya kerja, industri favorit, dsb.)
+catatan: >
+  Lebih suka perusahaan teknologi/startup. Terbuka untuk hybrid.
+  Tidak mau shift malam.
